@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Карта главного корпуса · ВИТИ НИЯУ МИФИ</title>
+<meta name="description" content="Справочник аудиторий, кафедр и служб ВИТИ НИЯУ МИФИ в Волгодонске с интерактивной 3D-картой главного корпуса.">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="mark.svg" width="42" height="42" alt="">ВИТИ НИЯУ МИФИ</div>
+  <div class="address"><i data-i="building"></i><div>Главный корпус<small>Волгодонск, ул. Ленина, 73/94</small></div></div>
+  <nav><button id="about" aria-label="О карте"><i data-i="info"></i><span>О карте</span></button></nav>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="map" aria-label="Интерактивная объёмная карта этажа. Выберите помещение на карте или используйте поиск." tabindex="0"></canvas>
+    <div class="mode float"><button data-mode="2">2D</button><button data-mode="3" class="active">3D</button></div>
+    <div class="tools">
+      <div class="floors float" id="floors" aria-label="Этажи"><i data-i="layers"></i></div>
+      <div class="zoom float"><button id="plus" aria-label="Приблизить"><i data-i="plus"></i></button><button id="minus" aria-label="Отдалить"><i data-i="minus"></i></button></div>
+      <button id="reset" class="float" aria-label="Вернуть исходный вид"><i data-i="focus"></i></button>
+    </div>
+    <div class="legend float" aria-label="Условные обозначения">
+      <span><b></b>Аудитории</span><span><b></b>Кафедры</span><span><b></b>Службы</span><span><b></b>Спорт</span>
+    </div>
+    <div class="rotate float"><button id="left" aria-label="Повернуть влево"><i data-i="left"></i></button><button id="right" aria-label="Повернуть вправо"><i data-i="right"></i></button></div>
+  </div>
+  <aside>
+    <div class="search float"><i data-i="search"></i><input id="search" type="search" autocomplete="off" aria-label="Поиск по корпусу" placeholder="Найти аудиторию, кафедру…"><button id="clear" aria-label="Закрыть поиск"><kbd>/</kbd></button></div>
+    <section class="float" id="panel"></section>
+  </aside>
+  <button id="demo" class="float"><i data-i="info"></i>Источники карты</button>
+  <div id="notice" role="status"></div>
+</main>
+<dialog id="info"><div class="bar"><h2>О карте</h2><button aria-label="Закрыть" onclick="this.closest('dialog').close()"><i data-i="x"></i></button></div>
+<h3>Главный корпус ВИТИ НИЯУ МИФИ</h3><p>Волгодонск, ул. Ленина, 73/94</p>
+<p>Планировка воссоздана по <a href="https://viti-mephi.ru/corpus1" target="_blank" rel="noopener">схемам пяти этажей ВИТИ</a>. Положение дверей и лестничных переходов приблизительное. Сверяйтесь с указателями в здании.</p>
+<p>Номера взяты из <a href="https://viti-mephi.ru/sveden/objects" target="_blank" rel="noopener">перечня помещений</a> и <a href="https://viti-mephi.ru/sveden/struct" target="_blank" rel="noopener">справочника подразделений ВИТИ</a>. Часть кабинетов из справочника не отмечена на схемах. Такие места показаны без маршрута.</p>
+<h3>Управление</h3><p>Нажмите на комнату или найдите её по названию, номеру или сокращению. Выберите начальную точку в карточке маршрута. Перетаскивайте карту, меняйте масштаб колёсиком или двумя пальцами. Для поворота используйте кнопки или правую кнопку мыши.</p>
+</dialog>
+<script src="data.js"></script><script src="plans.js"></script><script src="app.js"></script><script src="map.js"></script><script src="controls.js"></script>
+</body></html>
+
+
