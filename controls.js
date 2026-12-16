@@ -105,30 +105,79 @@ $('#quick').innerHTML=[
  const p=places.find(p=>p.id===id);
  return '<button class="row" data-key="'+p.key+'"><i>'+icon(symbol)+'</i><span>'+title+'<small>'+p.floor+' этаж'+(id.startsWith('1-')?' · '+id:'')+'</small></span>'+icon('next')+'</button>';
 }).join('');
-new ResizeObserver(()=>{
- if(!browse&&!document.body.classList.contains('expanded')){
+let pull=null,settle=null;
+const sheetState=()=>document.body.classList.contains('compact')?'compact':
+ document.body.classList.contains('expanded')?'expanded':'normal';
+function setSheetState(state){
+ for(const key of ['compact','expanded'])document.body.classList.toggle(key,key===state);
+}
+function syncStage(){
+ if(!pull&&!browse&&sheetState()!=='expanded')
   $('main').style.setProperty('--sheet',sheet.offsetHeight+'px');
+}
+new ResizeObserver(syncStage).observe(sheet);
+function snap(state,previous){
+ settle?.cancel();
+ sheet.style.height='';
+ sheet.classList.remove('tracking');
+ setSheetState(state);
+ syncStage();
+ const height=sheet.offsetHeight;
+ if(!reduce&&Math.abs(previous-height)>1){
+  settle=sheet.animate([{height:previous+'px'},{height:height+'px'}],
+   {duration:220,easing:'cubic-bezier(.2,.8,.24,1)'});
  }
-}).observe(sheet);
+}
 function changeSheet(direction){
  if(browse){closeBrowse();return}
- const body=document.body.classList;
- const previous=sheet.getBoundingClientRect().top;
- if(direction>0){
-  if(body.contains('compact'))body.remove('compact');
-  else if(!b)body.add('expanded');
- }else if(body.contains('expanded'))body.remove('expanded');
- else body.add('compact');
- const delta=previous-sheet.getBoundingClientRect().top;
- if(!reduce)sheet.animate([{transform:'translateY('+delta+'px)'},{transform:'none'}],{duration:260,easing:'ease-out'});
+ const current=sheetState();
+ const next=direction>0?(current==='compact'||b?'normal':'expanded'):
+  (current==='expanded'?'normal':'compact');
+ snap(next,sheet.getBoundingClientRect().height)
 }
-let sheetY=0,swiped=false;
-grip.onpointerdown=e=>{grip.setPointerCapture(e.pointerId);sheetY=e.clientY;swiped=false};
-grip.onpointerup=e=>{
- const distance=sheetY-e.clientY;
- if(Math.abs(distance)>14){swiped=true;changeSheet(distance)}
+grip.onpointerdown=e=>{
+ if(pull||!e.isPrimary||e.button!==0)return;
+ grip.setPointerCapture(e.pointerId);
+ const height=sheet.getBoundingClientRect().height;
+ settle?.cancel();
+ pull={id:e.pointerId,y:e.clientY,height,state:sheetState(),distance:0};
 };
+grip.onpointermove=e=>{
+ if(!pull||e.pointerId!==pull.id)return;
+ const distance=pull.y-e.clientY;
+ if(!pull.stops){
+  if(Math.abs(distance)<3)return;
+  sheet.classList.add('tracking');
+  // Measure snap points using the actual content, including the safe area.
+  pull.stops=(browse||b?['compact','normal']:['compact','normal','expanded']).map(state=>{
+   setSheetState(state);
+   return {state,height:sheet.offsetHeight};
+  });
+ }
+ pull.distance=distance;
+ const stops=pull.stops;
+ sheet.style.height=clamp(pull.height+distance,stops[0].height,stops.at(-1).height)+'px';
+};
+function releaseSheet(e,cancelled=false){
+ if(!pull||pull.id!==e.pointerId)return;
+ const {state,distance,stops}=pull;
+ pull=null;
+ if(!stops){
+  if(!cancelled)changeSheet(state==='expanded'||b&&state!=='compact'?-1:1);
+  return;
+ }
+ const height=sheet.getBoundingClientRect().height;
+ let target=state;
+ if(!cancelled&&Math.abs(distance)>12){
+  const index=stops.findIndex(p=>p.state===state);
+  const nearest=stops.reduce((i,p,j)=>Math.abs(p.height-height)<Math.abs(stops[i].height-height)?j:i,0);
+  target=stops[nearest===index?clamp(index+Math.sign(distance),0,stops.length-1):nearest].state;
+ }
+ if(browse&&target==='compact'){closeBrowse();target='normal'}
+ snap(target,height);
+}
+grip.onpointerup=e=>releaseSheet(e);
+grip.onpointercancel=grip.onlostpointercapture=e=>releaseSheet(e,true);
 grip.onclick=e=>{
- if(swiped&&e.detail)return;
- changeSheet(document.body.classList.contains('expanded')||b&&!document.body.classList.contains('compact')?-1:1)
+ if(e.detail===0)changeSheet(sheetState()==='expanded'||b&&sheetState()!=='compact'?-1:1);
 };
