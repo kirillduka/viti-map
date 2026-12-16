@@ -21,7 +21,7 @@ function icon(n){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
 document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
 const panel=$('#panel'),search=$('#search'),mobile=matchMedia('(max-width:760px)');
 let a=entry,b=null,floor=1,browse='',editing='to',timer;
-const short=p=>p.type==='wc'?'WC · '+p.floor+' этаж':p===entry?p.name:p.id.startsWith('1-')?p.id:p.name.replace('Аудитория ','');
+const short=p=>p.id==='pe-dept'?'Кафедра ФК':p.type==='wc'?'WC · '+p.floor+' этаж':p===entry?p.name:p.id.startsWith('1-')?p.id:p.name.replace('Аудитория ','');
 const display=p=>p.type==='wc'?'Туалет':p.type==='room'?'Аудитория '+short(p):p.name;
 const groups={dept:'Кафедры',room:'Аудитории',services:'Службы и залы'};
 function toast(t){$('#notice').textContent=t;$('#notice').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('#notice').classList.remove('on'),2500)}
@@ -44,7 +44,7 @@ function panelView(){
  }else{
   const can=route(a,b).length;
   panel.innerHTML=head('Маршрут')+'<div class="fields"><div class="points"><button class="locator" data-act="from" aria-label="Откуда, '+short(a)+'"><b class="origin"></b><span>'+short(a)+'</span></button><button class="locator" data-act="to" aria-label="Куда, '+short(b)+'">'+icon('pin')+'<span>'+short(b)+'</span></button></div><button class="swap" data-act="swap" aria-label="Поменять местами">'+icon('swap')+'</button></div>'+
-   (b.type!=='room'&&b!==entry&&b.id.startsWith('1-')?'<h3 style="margin-top:15px">'+b.name+'</h3>':'')+
+   (b.type!=='room'&&b!==entry&&(b.id.startsWith('1-')||b.id==='pe-dept')?'<h3 style="margin-top:15px">'+b.name+'</h3>':'')+
    '<div class="meta">'+icon('walk')+(can?(a.floor===b.floor?b.floor+' этаж<em></em>Без лестниц':a.floor+' → '+b.floor+' этаж<em></em>По лестнице'):'Кабинет не отмечен на плане')+'</div>'+
    (can&&a.floor!==b.floor?'<div class="segments"><button data-floor="'+a.floor+'">'+a.floor+' этаж</button>'+icon('next')+'<button data-floor="'+b.floor+'">'+b.floor+' этаж</button></div>':'')+
    (can?'':'<a class="source" href="https://viti-mephi.ru/sveden/struct" target="_blank" rel="noopener">Справочник ВИТИ</a>')+(b.id==='1-316а'?'<div class="room-note"><p>Заведующий принимает в 316а. На плане отмечен только кабинет преподавателей этой кафедры.</p><button data-key="'+places.find(v=>v.id==='1-316').key+'">'+icon('route')+'Маршрут к 1-316</button></div>':'');

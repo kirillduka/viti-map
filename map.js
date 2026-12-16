@@ -120,7 +120,7 @@ function render(){
  for(const box of slabs)tile(...box,'#f9fbfe');
  if(ground){
   for(let i=0;i<5;i++)prism(46,11.8-i*.59,52,12.42-i*.59,-1.15+i*.22,'#f4f8ff',-1.4);
-  down(30,-48,-30);down(30,-28,-8.6);down(33,-48,-8.6);down(65,-18,-8.6);down(67.4,-18,-13);down(67.4,-11,-8.6);
+  down(30,-48,-36);down(33,-48,-8.6);down(65,-18,-8.6);down(67.4,-18,-13);down(67.4,-11,-8.6);
   across(0,30,-8.6,2.7);across(33,65,-8.6,2.7);across(67.4,100,-8.6,2.7);
   across(0,46,8.6,2.6,true);across(52,100,8.6,2.6,true);
   down(5.7,-65,-48);down(65.7,-65,-48);across(5.7,65.7,-65,2.6);across(5.7,30,-48);across(33,65.7,-48);
@@ -157,6 +157,7 @@ function render(){
    down(l,t,bt);down(right,t,bt);
    if(type!=='stairs'){across(l,x-gap,y,1.65);across(x+gap,right,y,1.65)}
   }else if(id==='1-124'){down(right,t,-30);down(right,-28,bt)}
+  else if(id==='pe-dept'){down(l,t,bt);down(right,t,r.door[1]-1);down(right,r.door[1]+1,bt)}
   else if(id==='banquet'){down(right,t,bt);down(l,t,-13);down(l,-11,bt)}else if(id==='1-515'){down(l,t,-1.4);down(l,1.4,bt)}
   else{down(l,t,bt);down(right,t,bt)}
  }
@@ -199,7 +200,7 @@ function render(){
    continue;
   }
   if(r.type==='wc'||!r.p.length||r.id===b?.id||r.id===a.id&&b)continue;
-  const name=({'1-124':'Спортзал',hall:'Актовый зал',banquet:'Зал',cloak:'Гардероб',cafe:'Буфет',mechanic:'Мех.',chief:'Лаб.',turn:'Маст.'})[r.id]||r.id.replace('1-','');
+  const name=({'pe-dept':'ФК','1-124':'Спортзал',hall:'Актовый зал',banquet:'Зал',cloak:'Гардероб',cafe:'Буфет',mechanic:'Мех.',chief:'Лаб.',turn:'Маст.'})[r.id]||r.id.replace('1-','');
   const size=clamp(S*(name.length>=4?1.34:1.56),10,16);
   if(Math.abs(r.y-r.bound)*S*k<size+(flat?5:11))continue;
   if((r.b-r.a)*S<name.length*size*.52+3&&zoom<1.9)continue;
