@@ -42,6 +42,13 @@
 <h3>Управление</h3><p>Нажмите на комнату или найдите её по названию, номеру или сокращению. Выберите начальную точку в карточке маршрута. Перетаскивайте карту, меняйте масштаб колёсиком или двумя пальцами. Для поворота используйте кнопки или правую кнопку мыши.</p>
 </dialog>
 <script src="data.js"></script><script src="plans.js"></script><script src="app.js"></script><script src="map.js"></script><script src="controls.js"></script>
+<script>
+{
+  const roomId = new URLSearchParams(location.search).get('room');
+  const destination = places.find(p => p.id === roomId && p.id.startsWith('1-'));
+  if (destination) pick(destination);
+}
+</script>
 </body></html>
 
 
