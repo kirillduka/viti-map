@@ -48,8 +48,8 @@ places.forEach((p,i)=>p.key=i);
 const clean=s=>s.toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]/g,'').replace(/a/g,'а');
 function lookup(query,category='all') {
  const parts=query.trim().split(/\s+/).map(clean).map(s=>s.replace(/^кафедр[аыыуе]?$/,'кафедр').replace(/^аудитори[яиюй]$/,'аудитори')).filter(Boolean);
- return places.filter(p=>category==='all'||p.type===category||(category==='services'&&['sport','office','entry'].includes(p.type)))
-   .filter(p=>parts.every(q=>clean([p.name,p.id,p.tags,p.id===entry.id?'':'аудитория кабинет'].join(' ')).includes(q)))
+ return places.filter(p=>category==='all'||p.type===category||(category==='services'&&['sport','office','entry','wc'].includes(p.type)))
+   .filter(p=>parts.every(q=>clean([p.name,p.id,p.tags,p.type==='wc'||p.id===entry.id?'':'аудитория кабинет'].join(' ')).includes(q)))
    .sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id,'ru'));
  function rank(p){return [clean(p.id),clean(p.id.slice(2))].includes(clean(query))?-2:clean(p.name).startsWith(clean(query))?-1:0}
 }

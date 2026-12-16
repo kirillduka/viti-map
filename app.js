@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s);
 const icons={
+ wc:'M2 7l2 10 2.5-7L9 17l2-10m11 2c-2-4-8-2-8 3s6 7 8 3',
  building:'M3 21h18M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M10 7h.5M14 7h.5M10 11h.5M14 11h.5M10 15h.5M14 15h.5M11 21v-2h2v2',
  info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 16v-5m0-4v.2',
  search:'M18.5 10.5a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM16.5 16.5 22 22',
@@ -20,12 +21,12 @@ function icon(n){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
 document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
 const panel=$('#panel'),search=$('#search'),mobile=matchMedia('(max-width:760px)');
 let a=entry,b=null,floor=1,browse='',editing='to',timer;
-const short=p=>p===entry?p.name:p.id.startsWith('1-')?p.id:p.name.replace('Аудитория ','');
-const display=p=>p.type==='room'?'Аудитория '+short(p):p.name;
+const short=p=>p.type==='wc'?'WC · '+p.floor+' этаж':p===entry?p.name:p.id.startsWith('1-')?p.id:p.name.replace('Аудитория ','');
+const display=p=>p.type==='wc'?'Туалет':p.type==='room'?'Аудитория '+short(p):p.name;
 const groups={dept:'Кафедры',room:'Аудитории',services:'Службы и залы'};
 function toast(t){$('#notice').textContent=t;$('#notice').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('#notice').classList.remove('on'),2500)}
 function head(t){return '<div class="bar"><h2>'+t+'</h2><button data-act="close" aria-label="Закрыть">'+icon('x')+'</button></div>'}
-function item(p){return '<button class="row" data-key="'+p.key+'"><i class="'+p.type+'">'+icon(p.type)+'</i><span>'+display(p)+'<small>'+(p.type!=='room'&&p.id.startsWith('1-')?p.id+' · ':'')+p.floor+' этаж'+(!door(p)?' · нет на плане':'')+'</small></span>'+icon('next')+'</button>'}
+function item(p){return '<button class="row" data-key="'+p.key+'"><i class="'+p.type+'">'+icon(p.type)+'</i><span>'+display(p)+'<small>'+(p.type!=='room'&&p.id.startsWith('1-')?p.id+' · ':'')+p.floor+' этаж'+(p.type==='wc'?' · '+p.order+'-й от лестницы':'')+(!door(p)?' · нет на плане':'')+'</small></span>'+icon('next')+'</button>'}
 function selection(){
  const q=search.value.trim();
  if(browse==='all'&&!q)return [];

@@ -3,7 +3,7 @@ const canvas=$('#map'),ctx=canvas.getContext('2d');
 let W,H,S,ox,oy,c,s,k,h,zoom=1,dx=0,dy=0,angle=.31,flat=false,hover=null,targets=[],raf;
 const clamp=(x,l,u)=>Math.max(l,Math.min(u,x));
 const proj=(x,y,z=0)=>[ox+(x*c-y*s)*S,oy+((x*s+y*c)*k-z*h)*S];
-const colors={room:'#cce4ff',dept:'#daceff',office:'#e3ddf9',sport:'#c0ebdb',stairs:'#d1dbe6',empty:'#e2e9f1'};
+const colors={wc:'#bce7ef',room:'#cce4ff',dept:'#daceff',office:'#e3ddf9',sport:'#c0ebdb',stairs:'#d1dbe6',empty:'#e2e9f1'};
 let focusRoute=false, centerX=0, centerY=0;
 function fit(focus=false){stopGlide();zoom=1;dx=dy=0;hover=null;focusRoute=focus;draw()}
 function draw(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render)}
@@ -175,13 +175,30 @@ function render(){
   if(used.some(([u,v,ww])=>Math.abs(x-u)<(ww+w)*.5&&Math.abs(y-v)<size+4))return;
   used.push([x,y,w]);textAt(t,x,y,size,ink)
  }
+ // На общем плане у соседних санузлов один знак, при приближении — отдельные.
+ const toilets=rooms.filter(r=>r.type==='wc');
+ if(toilets.length){
+  const grouped=(toilets[0].b-toilets[0].a)*S*k<31;
+  const markers=grouped?[toilets.at(-1)]:toilets;
+  for(const r of markers){
+   if(b&&[a,b].some(p=>p.floor===floor&&(grouped?p.type==='wc':p.id===r.id)))continue;
+   const [x,y]=proj(grouped?(toilets[0].a+r.b)/2:r.x,r.cy,grouped?1.7:.9);
+   const size=clamp(S*1.2,10,14),w=size*2.35;
+   used.push([x,y,w+3]);
+   const half=w/2,dy=size*.83;
+   targets.push([[[x-half,y-dy],[x+half,y-dy],[x+half,y+dy],[x-half,y+dy]],grouped?toilets[0]:r]);
+   ctx.beginPath();ctx.roundRect(x-w/2,y-size*.83,w,size*1.66,size*.51);
+   ctx.fillStyle='#14778c';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1.2;ctx.stroke();
+   textAt('WC',x,y,size,'white',700);
+  }
+ }
  for(const r of [...rooms].sort((i,j)=>(j.b-j.a)-(i.b-i.a))){
   let [x,y]=proj(r.x,r.cy,.7);
   if(r.type==='stairs'){
    if(S>4){let m=clamp(S*1.55,9,15);dot(x,y,m,'#617794');poly([[-.6,.4],[-.2,.4],[-.2,0],[.18,0],[.18,-.4],[.6,-.4]].map(([u,v])=>[x+u*m,y+v*m]),null,'white',1.7,false)}
    continue;
   }
-  if(!r.p.length||r.id===b?.id||r.id===a.id&&b)continue;
+  if(r.type==='wc'||!r.p.length||r.id===b?.id||r.id===a.id&&b)continue;
   const name=({'1-124':'Спортзал',hall:'Актовый зал',banquet:'Зал',cloak:'Гардероб',cafe:'Буфет',mechanic:'Мех.',chief:'Лаб.',turn:'Маст.'})[r.id]||r.id.replace('1-','');
   const size=clamp(S*(name.length>=4?1.34:1.56),10,16);
   if(Math.abs(r.y-r.bound)*S*k<size+(flat?5:11))continue;
