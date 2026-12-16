@@ -1,10 +1,11 @@
 // Ортографическая камера. Геометрия пола и стен задана координатами x, y, z.
 const canvas=$('#map'),ctx=canvas.getContext('2d');
-let W,H,S,ox,oy,c,s,k,h,zoom=1,dx=0,dy=0,angle=.36,flat=false,hover=null,targets=[],raf;
+let W,H,S,ox,oy,c,s,k,h,zoom=1,dx=0,dy=0,angle=.31,flat=false,hover=null,targets=[],raf;
 const clamp=(x,l,u)=>Math.max(l,Math.min(u,x));
 const proj=(x,y,z=0)=>[ox+(x*c-y*s)*S,oy+((x*s+y*c)*k-z*h)*S];
-const colors={room:'#bedcff',dept:'#a1e7ce',office:'#d9ccfa',sport:'#ffdaa9',stairs:'#d1dbe6',empty:'#e2e9f1'};
-function fit(){zoom=1;dx=dy=0;hover=null;draw()}
+const colors={room:'#cce4ff',dept:'#daceff',office:'#e3ddf9',sport:'#c0ebdb',stairs:'#d1dbe6',empty:'#e2e9f1'};
+let focusRoute=false, centerX=0, centerY=0;
+function fit(focus=false){stopGlide();zoom=1;dx=dy=0;hover=null;focusRoute=focus;draw()}
 function draw(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render)}
 function poly(points,fill,stroke,width=1,closed=true){
  ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));if(closed)ctx.closePath();
@@ -45,20 +46,43 @@ function tree(x,y,r){
 }
 function render(){
  W=canvas.clientWidth;H=canvas.clientHeight;if(!W||!H)return;
- const dpr=Math.min(2.5,devicePixelRatio||1);
+ const dpr=Math.max(1.5,Math.min(2.5,devicePixelRatio||1));
  if(canvas.width!==Math.round(W*dpr)||canvas.height!==Math.round(H*dpr)){canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);ctx.lineCap='round';ctx.lineJoin='round';
  const small=mobile.matches,ground=floor===1;
  const slabs=[[0,-8.6,100,8.6]];
  if(ground)slabs.push([5.7,-65,65.7,-48],[6,-48,33,-21],[25,-21,33,-8.6],[64,-37,79,-18],[65,-18,75,-8.6],[46,8.6,52,12]);
- c=Math.cos(angle);s=Math.sin(angle);k=flat?1:ground?.695:.78;h=Math.sqrt(1-k*k);
+ const tilt=angle+(small&&!flat&&H>W?(ground?.23:.54):0);
+ c=Math.cos(tilt);s=Math.sin(tilt);k=flat?1:small?.79:ground?.695:.78;h=Math.sqrt(1-k*k);
  let extent=slabs.flatMap(([l,t,r,b])=>[[l,t],[l,b],[r,t],[r,b]]);
  const X=extent.map(([x,y])=>c*x-s*y),Y=extent.map(([x,y])=>(s*x+c*y)*k);
  const minX=Math.min(...X),maxX=Math.max(...X),minY=Math.min(...Y),maxY=Math.max(...Y);
- const top=small?111:54,bot=small?36:77,margin=small?12:32,right=small?50:96;
+ const top=small?Math.min(64,H*.18):62,bot=small?Math.min(67,H*.18):82,margin=small?10:sheet.offsetLeft+sheet.offsetWidth+16,right=small?10:79;
  const spaceX=W-margin-right,spaceY=Math.max(60,H-top-bot);
- S=Math.min(spaceX/(maxX-minX+2),spaceY/(maxY-minY+6))*zoom;
- ox=margin+spaceX/2-(minX+maxX)*S/2+dx;oy=top+spaceY/2-(minY+maxY)*S/2+dy;
+ const seg=route(a,b).find(i=>i.floor===floor);
+ let scale=Math.min(spaceX/(maxX-minX+2),spaceY/(maxY-minY+6));
+ let cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+ centerX=margin+spaceX/2;centerY=top+spaceY/2;
+ if(focusRoute&&seg){
+  const pts=seg.path.slice();
+  for(const p of [a,b]){
+   const r=room(p);
+   if(r&&p.floor===floor)pts.push([r.x,r.cy]);
+  }
+  const xs=pts.map(([x,y])=>x*c-y*s),ys=pts.map(([x,y])=>(x*s+y*c)*k);
+  const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),bt=Math.max(...ys);
+  const focus=Math.min(small?12:22,(spaceX-118)/(r-l+3),(spaceY-100)/(bt-t+3));
+  const phase=reduce?1:1-(1-clamp((performance.now()-routeStart)/480,0,1))**3;
+  if(focus>scale){
+   scale+=(focus-scale)*phase;
+   cx+=((l+r)/2-cx)*phase;
+   cy+=((t+bt)/2-cy)*phase;
+   centerY+=14*phase;
+  }
+ }
+ S=scale*zoom;
+ ox=centerX-cx*S+dx;oy=centerY-cy*S+dy;
+ landscape(ground);
  const rooms=plans[floor],walls=[],th=flat?.28:.48;
  targets=[];
  function wall(l,t,r,bt,z=2.1,outer=false){walls.push({l,t,r,bt,z,outer,d:(l+r)*s/2+(t+bt)*c/2})}
@@ -133,35 +157,88 @@ function render(){
   }
   if(!r.p.length||r.id===b?.id||r.id===a.id&&b)continue;
   const name=({'1-124':'Спортзал',hall:'Актовый зал',banquet:'Зал',cloak:'Гардероб',cafe:'Буфет',mechanic:'Мех.',chief:'Лаб.',turn:'Маст.'})[r.id]||r.id.replace('1-','');
-  const size=clamp(S*1.6,10,16);
+  const size=clamp(S*(name.length>=4?1.34:1.56),10,16);
+  if(Math.abs(r.y-r.bound)*S*k<size+(flat?5:11))continue;
   if((r.b-r.a)*S<name.length*size*.52+3&&zoom<1.9)continue;
-  label(name,x,y,size,({dept:'#106a55',sport:'#865017',office:'#594582'})[r.type]||'#2c5079')
+  label(name,x,y,size,({dept:'#584294',sport:'#157560',office:'#594582'})[r.type]||'#2c5079')
  }
- const seg=route(a,b).find(i=>i.floor===floor);
  if(seg){
   const path=seg.path.map(([x,y])=>proj(x,y,.35)),width=clamp(S*.78,4,10);
-  poly(path,null,'white',width+3.5,false);poly(path,null,'#1768ff',width,false);
-  for(let i=1;i<path.length;i++){
+  const progress=drawRoute(path,width);
+  for(let i=1;progress===1&&i<path.length;i++){
    const [x,y]=path[i-1],[u,v]=path[i],d=Math.hypot(x-u,y-v);
    for(let j=25;j<d-15;j+=36){ctx.save();ctx.translate(x+(u-x)*j/d,y+(v-y)*j/d);ctx.rotate(Math.atan2(v-y,u-x));poly([[-1.5,-2.1],[1,0],[-1.5,2.1]],null,'#fff',1.5,false);ctx.restore()}
   }
-  if(seg.stair){const [x,y]=proj(seg.stair,-4,1.3);tag((floor===a.floor?b.floor:a.floor)+' этаж',x+(seg.stair===28?-24:24),y-31,true)}
+  if(seg.stair){
+   const [x,y]=proj(seg.stair,-4,1.3);
+   const from=floor===a.floor;
+   const dest=room(from?a:b);
+   const [u,v]=dest?proj(dest.x,dest.cy,1):proj(49,10);
+   const offset=Math.abs(x-u)<105&&Math.abs(y-v)<95?(x<u?-76:76):0;
+   const tx=clamp(x+offset,margin+52,W-right-52),ty=y-35;
+   if(offset)poly([[x,y],[tx,ty]],null,'#42649a',1.5,false);
+   tag(from?'На '+b.floor+' этаж':'С '+a.floor+' этажа',tx,ty);
+  }
  }
  for(const p of [a,b]){
   if(!p||p.floor!==floor||!door(p)||(!b&&p!==entry))continue;
   const [x,y]=proj(...door(p),.45),isEnd=p===b,smallPin=small?.8:1;
   if(!isEnd){
    dot(x,y,16*smallPin,'#266ef42b');dot(x,y,9*smallPin,'white','#1f6bfa',2);dot(x,y,5.5*smallPin,'#2466f2');
-   if(p===entry)tag('Главный вход',x,y+31*smallPin);
-   else tag(short(p),x,y-26);
+   if(p===entry)tag('Главный вход',x,y+32*smallPin,true);
+   else tag(short(p),x,y+28);
   }else{
    const r=room(p),[u,v]=r?proj(r.x,r.cy,1):[x,y];
    dot(x,y,6.5,'#1c64ff','#fff',2.5);
    ctx.save();ctx.translate(u,v);ctx.scale(smallPin,smallPin);shade(8,3,'#1455bf44');ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-5,-7,-17,-17,-17,-27);ctx.arc(0,-27,17,Math.PI,2*Math.PI);ctx.bezierCurveTo(17,-17,5,-7,0,0);ctx.fillStyle='#1764f8';ctx.fill();cleanShadow();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke();dot(0,-27,6,'white');ctx.restore();
-   tag(short(p),u,v-60*smallPin,true);
+   const text=short(p);
+   const half=Math.min(W/2-5,text.length*4.2+16);
+   tag(text,clamp(u,margin+half,W-right-half),v-62*smallPin,true);
   }
  }
 }
 
 
 
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let routeStart=0;
+function transitionFloor(delta){
+ if(reduce || !canvas.width)return;
+ const prev=document.createElement('canvas');
+ prev.width=canvas.width;prev.height=canvas.height;
+ prev.getContext('2d').drawImage(canvas,0,0);
+ prev.style.cssText='position:absolute;inset:0;pointer-events:none';
+ canvas.after(prev);
+ const y=Math.sign(delta)*75;
+ prev.animate([{opacity:1},{transform:'translateY('+y+'px) scale(.93)',opacity:0}],{duration:280,easing:'ease-out'}).onfinish=()=>prev.remove();
+ canvas.animate([{transform:'translateY('+(-y)+'px) scale(1.05)',opacity:0},{transform:'none',opacity:1}],{duration:385,easing:'cubic-bezier(.23,.8,.24,1)'});
+}
+function drawRoute(path,width){
+ const progress=reduce?1:clamp((performance.now()-routeStart)/680,0,1);
+ const len=path.slice(1).reduce((d,[x,y],i)=>d+Math.hypot(x-path[i][0],y-path[i][1]),0);
+ ctx.save();ctx.beginPath();ctx.moveTo(...path[0]);
+ for(let i=1;i<path.length-1;i++){
+  const [x,y]=path[i],p=path[i-1],q=path[i+1];
+  ctx.arcTo(x,y,...q,Math.min(width,Math.hypot(x-p[0],y-p[1])/3,Math.hypot(x-q[0],y-q[1])/3));
+ }
+ ctx.lineTo(...path.at(-1));
+ if(progress<1)ctx.setLineDash([len*progress,len+1]);
+ ctx.lineWidth=width+4;ctx.strokeStyle='white';shade(7,2,'#17498e48');ctx.stroke();
+ cleanShadow();ctx.lineWidth=width;ctx.strokeStyle='#0066ff';ctx.stroke();ctx.restore();
+ if(progress<1)draw();
+ return progress;
+}
+// Декоративное озеленение двора. Оно не участвует в расчёте маршрутов.
+function landscape(ground){
+ if(!ground||flat)return;
+ ctx.save();
+ const [u,v]=proj(0,0,-1.5);
+ ctx.transform(c*S,s*S*k,-s*S,c*S*k,u,v);
+ for(const [x,y,w,d] of [[34,-47,29,37],[7,-20,17,10],[80,-29,12,19],[2,10,42,5],[54,10,42,5]]){
+  ctx.beginPath();ctx.roundRect(x,y,w,d,2);ctx.fillStyle='#dfebe9';ctx.fill();
+  ctx.lineWidth=.23;ctx.strokeStyle='#fff';ctx.stroke();
+ }
+ ctx.restore();
+ for(const t of [[60,-43,1.5],[57,-43,1],[39,-15,1.5],[41,-17,1.1],[90,-24,1.6],[87,-25,1.2],[88,-22,1],[11,-16,1.5],[6,13,1.1],[10,13,1.25],[29,13,1.3],[33,13,1.15],[72,13,1.2],[76,13,1.1],[91,13,1.35]])tree(...t);
+}

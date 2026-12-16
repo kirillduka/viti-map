@@ -32,7 +32,7 @@ function selection(){
  return lookup(q,browse).filter(p=>editing!=='from'||door(p));
 }
 function panelView(){
- panel.className='float'+(browse?' browsing':'');
+ panel.className=browse?'browsing':'';
  $('#clear').innerHTML=browse?icon('x'):'<kbd>/</kbd>';
  search.placeholder=editing==='from'?'Откуда идём?':'Найти аудиторию, кафедру…';
  if(browse){
@@ -45,10 +45,16 @@ function panelView(){
   panel.innerHTML=head('Маршрут')+'<div class="fields"><div class="points"><button class="locator" data-act="from" aria-label="Откуда, '+short(a)+'"><b class="origin"></b><span>'+short(a)+'</span></button><button class="locator" data-act="to" aria-label="Куда, '+short(b)+'">'+icon('pin')+'<span>'+short(b)+'</span></button></div><button class="swap" data-act="swap" aria-label="Поменять местами">'+icon('swap')+'</button></div>'+
    (b.type!=='room'&&b!==entry&&b.id.startsWith('1-')?'<h3 style="margin-top:15px">'+b.name+'</h3>':'')+
    '<div class="meta">'+icon('walk')+(can?(a.floor===b.floor?b.floor+' этаж<em></em>Без лестниц':a.floor+' → '+b.floor+' этаж<em></em>По лестнице'):'Кабинет не отмечен на плане')+'</div>'+
+   (can&&a.floor!==b.floor?'<div class="segments"><button data-floor="'+a.floor+'">'+a.floor+' этаж</button>'+icon('next')+'<button data-floor="'+b.floor+'">'+b.floor+' этаж</button></div>':'')+
    (can?'':'<a class="source" href="https://viti-mephi.ru/sveden/struct" target="_blank" rel="noopener">Справочник ВИТИ</a>')+(b.id==='1-316а'?'<div class="room-note"><p>Заведующий принимает в 316а. На плане отмечен только кабинет преподавателей этой кафедры.</p><button data-key="'+places.find(v=>v.id==='1-316').key+'">'+icon('route')+'Маршрут к 1-316</button></div>':'');
  }
  panel.hidden=!b&&!browse;
+ $('#home').hidden=!panel.hidden;
+ document.body.classList.toggle('busy',!panel.hidden);
+ document.body.classList.toggle('searching',!!browse);
+ document.body.classList.remove('compact','expanded');
  panel.scrollTop=0;
+ panel.querySelectorAll('[data-floor]').forEach(el=>el.classList.toggle('active',Number(el.dataset.floor)===floor));
 }
 function closeBrowse(){browse='';editing='to';search.value='';search.blur();panelView()}
 function pick(p){
@@ -58,14 +64,17 @@ function pick(p){
  closeBrowse();setFloor(p.floor);
 }
 function setFloor(f,reset=true){
- floor=f;document.querySelectorAll('#floors button').forEach(e=>{e.classList.toggle('active',+e.dataset.floor===floor);e.setAttribute('aria-pressed',+e.dataset.floor===floor)});
- if(reset)fit();else draw();
+ if(f!==floor)transitionFloor(f-floor);
+ $('#level').textContent=f+' этаж';
+ routeStart=performance.now();
+ floor=f;document.querySelectorAll('button[data-floor]').forEach(e=>{e.classList.toggle('active',+e.dataset.floor===floor);e.setAttribute('aria-pressed',+e.dataset.floor===floor)});
+ if(reset)fit(!!b);else draw();
 }
 function startEdit(which){editing=which;browse='all';search.value='';panelView();search.focus()}
 search.onfocus=()=>{if(!browse){browse='all';panelView()}};
 search.oninput=()=>{browse='all';panelView()};
 $('#clear').onclick=()=>browse?closeBrowse():startEdit('to');
-$('#demo').onclick=$('#about').onclick=()=>$('#info').showModal();
+$('#about').onclick=()=>$('#info').showModal();
 document.addEventListener('keydown',e=>{
  if($('#info').open)return;
  if(e.key==='/'&&document.activeElement!==search){e.preventDefault();startEdit('to')}
@@ -78,18 +87,16 @@ for(let f=5;f>0;f--)$('#floors').insertAdjacentHTML('beforeend','<button data-fl
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el)return;
  const d=el.dataset;
- if(d.floor)return setFloor(+d.floor);
+ if(d.floor){if(browse)closeBrowse();return setFloor(+d.floor)}
  if(d.key)return pick(places[+d.key]);
- if(d.group){browse=d.group;return panelView()}
+ if(d.group){search.value='';browse=d.group;return panelView()}
  switch(d.act){
-  case 'close':if(browse)return closeBrowse();b=null;a=entry;panel.hidden=true;draw();return;
+  case 'close':if(browse)return closeBrowse();b=null;a=entry;panelView();fit();return;
   case 'from':case 'to':return startEdit(d.act);
   case 'swap':[a,b]=[b,a];setFloor(b.floor);break;
   default:return;
  }
  panelView();
 });
-new ResizeObserver(()=>{if(!browse)$('main').style.setProperty('--sheet',panel.offsetHeight+'px')}).observe(panel);
+
 panelView();
-
-
